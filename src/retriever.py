@@ -35,12 +35,14 @@ HF_CHAT_URL = "https://router.huggingface.co/v1/chat/completions"
 def hf_llama_inference(prompt: str) -> str:
     """Query Llama 3 8B via Hugging Face router (OpenAI-style)."""
     HF_CHAT_URL = "https://router.huggingface.co/v1/chat/completions"
+    if not HF_TOKEN:
+        return "Set HF_TOKEN to enable remote answers."
     headers = {
         "Authorization": f"Bearer {os.getenv('HF_TOKEN')}",
         "Content-Type": "application/json"
     }
     payload = {
-        "model": "meta-llama/Meta-Llama-3-8B-Instruct:novita",
+        "model": MODEL,
         "messages": [
             {"role": "system", "content": "You are Campus Compass, a helpful AI for college students."},
             {"role": "user", "content": prompt}
@@ -50,16 +52,18 @@ def hf_llama_inference(prompt: str) -> str:
         "temperature": 0.1
     }
 
-    response = requests.post(HF_CHAT_URL, headers=headers, json=payload)
-    if response.status_code != 200:
-        return f"❌ API Error {response.status_code}: {response.text}"
-
-    data = response.json()
-    return data["choices"][0]["message"]["content"]
+    try:
+        response = requests.post(HF_CHAT_URL, headers=headers, json=payload, timeout=(5, 30))
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        return "Answer service unavailable. Check the retrieved references."
 
 def answer_question(question: str):
     """Search context from FAISS and query Llama model for answer."""
     results = db.similarity_search(question, k=4)
+    if not results:
+        return {"answer": "No supporting documents found.", "sources": []}
     context = "\n\n".join([r.page_content for r in results])
     filled_prompt = PROMPT.format(context=context, question=question)
 

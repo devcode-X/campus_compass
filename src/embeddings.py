@@ -17,6 +17,8 @@ def build_vectorstore(persist: bool = True):
     print(f"🔹 Using embedding model: {EMBED_MODEL}")
     model = SentenceTransformer(EMBED_MODEL)
     docs = ingest_all()
+    if not docs:
+        raise ValueError("No document chunks found. Check the input folder before indexing.")
 
     texts = [d.page_content for d in docs]
     metas = [d.metadata for d in docs]
